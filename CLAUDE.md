@@ -1,0 +1,115 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+pnpm monorepo (`pnpm-workspace.yaml` → `apps/*`) with two independent TypeScript apps:
+
+- `apps/web`: React 19 + Vite 8 SPA (scaffolded with `create-vite`, `react-ts` template). Dev server on port 5173.
+- `apps/api`: NestJS 12 HTTP API (scaffolded with `@nestjs/cli`). Listens on `PORT`, default 3000.
+
+The apps share no code or package yet, and nothing connects them: there is no Vite proxy and no CORS setup in the API. If you wire the front end to the API, you add that link.
+
+There is one git repository, at the root. The apps must not have their own `.git`, and each app keeps its own `.gitignore`.
+
+## Commands
+
+Run everything from the root. Use pnpm, not npm. Both apps are filtered by package name (`web`, `api`).
+
+```sh
+pnpm install
+pnpm dev                 # both apps in parallel (each app's "dev" script)
+pnpm dev:web | pnpm dev:api
+pnpm build               # both; or build:web / build:api
+pnpm lint                # oxlint in both apps
+pnpm test                # unit tests in both apps (Vitest)
+
+pnpm web <script|cmd>    # any script/command inside apps/web, e.g. `pnpm web add axios`
+pnpm api <script|cmd>    # same for apps/api, e.g. `pnpm api test:e2e`, `pnpm api exec nest g resource users`
+```
+
+Running a single API test:
+
+```sh
+pnpm api test src/app.controller.spec.ts      # one file
+pnpm api test -t "should return"              # by test name
+```
+
+
+
+## Conventions that matter
+
+- **Lint is oxlint, not ESLint** in both apps (`.oxlintrc.json`). The API also uses Prettier (`pnpm api format`).
+- **The API is ESM-only.** Relative imports must end in `.js` (`import { AppService } from './app.service.js'`), `__dirname` does not exist (use `import.meta.dirname`), and `src/main.ts` uses top-level `await`.
+- **API tests run on Vitest, not Jest.** Use `vi.fn()` for mocks. Unit tests are `*.spec.ts` next to the source (`vitest.config.ts`). E2E tests are `test/*.e2e-spec.ts` (`vitest.config.e2e.ts`). Both configs enable `globals` and resolve tsconfig path aliases.
+- **The web build type-checks first** (`tsc -b && vite build`), using the `tsconfig.app.json` / `tsconfig.node.json` project references.
+- `@nestjs/observe` (third-party telemetry) was deliberately left out (`--no-observe`). Do not add it unless the user asks, even though `apps/api/AGENTS.md` suggests it.
+
+## Frontend (`apps/web`)
+
+**Atomic design.** Components live under `src/components/`, one level per folder:
+
+- `atoms/`: smallest UI pieces with no dependency on other components (Button, Input, Label, Icon).
+- `molecules/`: small groups of atoms that do one job together (SearchField = Label + Input + Button).
+- `organisms/`: larger sections built from molecules and atoms (Header, PostList).
+- `templates/`: page layouts that arrange organisms. They take their content through props and children and hold no data.
+- Pages go in `src/pages/`. They fill templates with real data and are the only layer that fetches data or talks to the API.
+
+A component may import only from its own level or a lower one; atoms never import molecules. Each component gets its own folder (`atoms/Button/Button.tsx`, `Button.test.tsx`, `index.ts`).
+
+**Tailwind CSS** handles all styling with utility classes in the JSX. Do not add new `.css` files, CSS modules or inline `style` objects; put shared design tokens in the Tailwind theme. The Vite template's `App.css` and `index.css` are scaffold leftovers to migrate.
+
+**Every component has a test** next to it (`Component.test.tsx`). At minimum the test covers the component's essential use: it renders with its main props, and its main interaction works (click, typing, callback fired). Use Vitest and React Testing Library, and query the way a user would (`getByRole`, `getByLabelText`) rather than by class names or test IDs. Do not consider a component done until its test passes.
+
+Tailwind tokens live in `apps/web/src/index.css` (`@theme`). Run the web tests with `pnpm web test`.
+
+## Backend (`apps/api`): REST
+
+Every endpoint must follow REST:
+
+- **URLs name resources, not actions.** Use plural nouns in kebab-case (`/users`, `/blog-posts/:id`), never verbs (`/getUsers`, `/users/create`). Nest one level at most for real ownership (`/users/:id/posts`); go deeper with query params or top-level resources.
+- **HTTP methods carry the meaning:**
+  - `GET` reads and never changes state.
+  - `POST` creates on a collection.
+  - `PUT` replaces the whole resource and is idempotent.
+  - `PATCH` updates part of it.
+  - `DELETE` removes it and is idempotent.
+- **Status codes are exact:**
+  - `200` read or update with a body.
+  - `201 Created` with a `Location` header and the created resource.
+  - `204 No Content` for a delete or an update with no body.
+  - `400` malformed input or failed validation.
+  - `401` not authenticated; `403` authenticated but not allowed.
+  - `404` resource missing.
+  - `409` conflict, such as a duplicate.
+  - `422` valid shape but rejected by a business rule.
+  - Never return `200` with an error in the body.
+- **Collections use query params** for filtering, sorting and pagination (`?status=active&sort=-createdAt&page=2&limit=20`). Paginated responses return the items plus pagination metadata.
+- **Errors throw Nest's `HttpException` subclasses** (`NotFoundException`, `ConflictException`, …), so every error uses the same body (`statusCode`, `message`, `error`). Do not build error responses by hand in controllers.
+- **Requests are stateless.** Each request carries its own auth (for example `Authorization: Bearer`); no server-side session state.
+- **Bodies are JSON in camelCase.** Validate every input (body, params, query) with a validation pipe. Response DTOs never expose internal fields such as password hashes.
+- **Organize by resource** (`nest g resource <name>`): one module, controller, service and DTOs per resource. Controllers handle HTTP; business logic lives in services.
+
+## Git: Conventional Commits
+
+Both apps share the root repo, and every commit follows [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<scope>): <description>
+
+[optional body]
+
+[optional footer(s)]
+```
+
+- **Types:**
+  - `feat`, `fix`: features and bug fixes.
+  - `refactor`, `perf`: code changes that add no feature and fix no bug.
+  - `test`, `docs`, `style`: tests, documentation, formatting.
+  - `build`: dependencies and build setup. `ci`: CI.
+  - `chore`: other maintenance.
+- **Scope** names the part of the repo the commit touches: `web`, `api`, or `root` for workspace-level files (root `package.json`, `pnpm-workspace.yaml`, `CLAUDE.md`). A commit that touches several areas for one purpose can leave the scope out.
+- **Description:** imperative mood, lowercase, no trailing period, at most about 72 characters (`feat(api): add pagination to users list`).
+- **Breaking changes:** add `!` after the type or scope (`feat(api)!: rename users endpoint`) and a `BREAKING CHANGE:` footer.
+- **One logical change per commit.** Do not mix web and api changes in one commit unless they belong to the same change.

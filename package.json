@@ -1,0 +1,17 @@
+{
+  "name": "code-connect",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "web": "pnpm --filter web",
+    "api": "pnpm --filter api",
+    "dev": "pnpm --parallel -r run dev",
+    "dev:web": "pnpm --filter web dev",
+    "dev:api": "pnpm --filter api dev",
+    "build": "pnpm -r run build",
+    "build:web": "pnpm --filter web build",
+    "build:api": "pnpm --filter api build",
+    "lint": "pnpm -r run lint",
+    "test": "pnpm -r run test"
+  }
+}
