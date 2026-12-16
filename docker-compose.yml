@@ -1,0 +1,28 @@
+# Development database. Start it with `pnpm db:up`.
+name: code-connect
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: code_connect
+      POSTGRES_PASSWORD: code_connect
+      POSTGRES_DB: code_connect
+    ports:
+      # Reachable from this machine only.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # A named volume, not a project folder: OneDrive would sync, and could
+      # corrupt, the files of a running database.
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, so the temporary server used on the first start, which
+      # listens on a socket only, does not count as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U code_connect -d code_connect"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

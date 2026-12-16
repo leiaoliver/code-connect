@@ -9,7 +9,7 @@ pnpm monorepo (`pnpm-workspace.yaml` → `apps/*`) with two independent TypeScri
 - `apps/web`: React 19 + Vite 8 SPA (scaffolded with `create-vite`, `react-ts` template). Dev server on port 5173.
 - `apps/api`: NestJS 12 HTTP API (scaffolded with `@nestjs/cli`). Listens on `PORT`, default 3000.
 
-The apps share no code or package yet, and nothing connects them: there is no Vite proxy and no CORS setup in the API. If you wire the front end to the API, you add that link.
+The apps share no code or package. In development, Vite proxies `/api/*` to the API (`/api/users` → `http://localhost:3000/users`; override the target with `API_PROXY_TARGET`). The API has no CORS setup, so a production deploy must either serve it under `/api` on the same origin, or set `VITE_API_URL` at build time and enable CORS.
 
 There is one git repository, at the root. The apps must not have their own `.git`, and each app keeps its own `.gitignore`.
 
@@ -24,6 +24,8 @@ pnpm dev:web | pnpm dev:api
 pnpm build               # both; or build:web / build:api
 pnpm lint                # oxlint in both apps
 pnpm test                # unit tests in both apps (Vitest)
+pnpm db:up               # start PostgreSQL in Docker (the API needs it); db:down stops it
+pnpm db:seed             # fill the development database with sample posts; safe to run again
 
 pnpm web <script|cmd>    # any script/command inside apps/web, e.g. `pnpm web add axios`
 pnpm api <script|cmd>    # same for apps/api, e.g. `pnpm api test:e2e`, `pnpm api exec nest g resource users`
@@ -58,7 +60,13 @@ pnpm api test -t "should return"              # by test name
 
 A component may import only from its own level or a lower one; atoms never import molecules. Each component gets its own folder (`atoms/Button/Button.tsx`, `Button.test.tsx`, `index.ts`).
 
+**API calls** go through the axios instance in `src/services/api.ts`, which adds the bearer token. Each resource has its functions in `src/services/` (such as `auth.ts`), and pages call those functions, never axios directly. The token is stored by `src/services/session.ts`: `localStorage` with "Lembrar-me", `sessionStorage` without it. Components follow the session with the `useSignedIn` hook (`src/hooks/`). When the API answers 401, `api.ts` drops the token and repeats a `GET` as a visitor.
+
+**Screens with the main menu** use `AppTemplate` with `SideMenu` (the feed today, the post details later). The feed keeps its filters in the address (`?busca=&tag=&ordem=`).
+
 **Tailwind CSS** handles all styling with utility classes in the JSX. Do not add new `.css` files, CSS modules or inline `style` objects; put shared design tokens in the Tailwind theme.
+
+**Variants use CVA** (`class-variance-authority`). When classes depend on a prop or state, declare them with `cva()` in the component's file and take the prop types from `VariantProps`; do not join class strings by hand. Components without variants keep a plain `className`.
 
 **Colors come from the project palette**, defined in `@theme` in `apps/web/src/index.css`. Never put a color value in a class (`bg-[#171d1f]`) or use Tailwind's default palette (`text-gray-500`); `white` is the one exception, since the style guide includes it.
 
@@ -71,8 +79,10 @@ A component may import only from its own level or a lower one; atoms never impor
 | `surface` | Cinza escuro | cards, text inside fields |
 | `muted-dark` | Cinza | not used yet |
 | `muted` | Cinza médio | field background, secondary text |
-| `muted-light` | Cinza claro | not used yet |
+| `muted-light` | Cinza claro | tags, text inside cards |
 | `offwhite` | Offwhite | main text |
+
+The design's `$editor-shadow` is `shadow-editor`.
 
 If a design needs a color that is not in the table, add it to `@theme` with its Figma name in a comment, and to this table. When the style guide's label and the color applied in Figma differ, use the applied one (Grafite is `#00090e`, not `#01080e`).
 
@@ -109,8 +119,28 @@ Every endpoint must follow REST:
 - **Collections use query params** for filtering, sorting and pagination (`?status=active&sort=-createdAt&page=2&limit=20`). Paginated responses return the items plus pagination metadata.
 - **Errors throw Nest's `HttpException` subclasses** (`NotFoundException`, `ConflictException`, …), so every error uses the same body (`statusCode`, `message`, `error`). Do not build error responses by hand in controllers.
 - **Requests are stateless.** Each request carries its own auth (for example `Authorization: Bearer`); no server-side session state.
-- **Bodies are JSON in camelCase.** Validate every input (body, params, query) with a validation pipe. Response DTOs never expose internal fields such as password hashes.
+- **Bodies are JSON in camelCase**, except file uploads, which are `multipart/form-data` on their own sub-resource (`PUT /posts/:id/thumbnail`). Validate every input (body, params, query) with a validation pipe. Response DTOs never expose internal fields such as password hashes.
 - **Organize by resource** (`nest g resource <name>`): one module, controller, service and DTOs per resource. Controllers handle HTTP; business logic lives in services.
+
+**Authentication** uses `@nestjs/authentication` (the current Nest docs), not `@nestjs/jwt` or Passport:
+
+- Its guard is global, so every route needs a bearer token. Open a route with `@Public()` plus `@ApiSecurity({})`, and read the user with `@CurrentUser()`.
+- For a route that visitors can use but that shows more when signed in, use `@Authenticate({ optional: true })`: `@CurrentUser()` is null for visitors, and an expired token still gets a 401.
+- `JWT_SECRET` (at least 32 bytes) is required in `apps/api/.env`; copy `.env.example`.
+
+**Swagger** is at `/docs`. Document every endpoint's input and outputs, errors included (`@ApiProperty` on DTOs, `@Api…Response` on handlers).
+
+**Data lives in PostgreSQL**, accessed through TypeORM (`@nestjs/typeorm`):
+
+- `docker-compose.yml` runs the database and keeps its data in the `postgres_data` volume. `pnpm db:up` starts it and `pnpm db:down` stops it, keeping the data. `docker compose down -v` deletes the data.
+- `DATABASE_URL` is required in `apps/api/.env`.
+- Entities are `*.entity.ts` in their resource's folder, with an explicit `type` on every column. Services inject `Repository<T>` and never return an entity that holds internal fields.
+- The schema changes only through migrations (`synchronize` is off), and pending ones run when the API starts. After changing an entity, start the database and run `pnpm api migration:generate src/database/migrations/<kebab-name>`. `pnpm api migration:revert` undoes the last one.
+- List every new entity and migration in `src/database/database-options.ts`.
+- Post search is PostgreSQL full text search, through the `post_search_vector()` function and its index (see the `add-posts-search` migration). A change to what is searched needs a migration that recreates both.
+- Thumbnails are files in `UPLOADS_DIR` (default `apps/api/uploads`, not in git); the database keeps only their names. Posts without one have `thumbnailUrl: null`, and the web shows a placeholder.
+- `pnpm db:seed` (`src/database/seed.ts`, images in `apps/api/seed/images`) applies pending migrations and adds sample users, posts, likes and comments. It skips rows that exist. Sign in with `julio@example.com` / `code-connect`.
+- Unit tests mock the repository. E2E tests need `pnpm db:up` and use their own `code_connect_test` database, recreated on every run.
 
 ## Git: Conventional Commits
 

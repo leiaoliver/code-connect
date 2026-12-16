@@ -26,3 +26,13 @@ test('starts a social login', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Github' }))
   expect(onSocialLogin).toHaveBeenCalledWith('github')
 })
+
+test('shows the error and ignores submits while one is pending', async () => {
+  const onSubmit = vi.fn()
+  render(<LoginForm onSubmit={onSubmit} onSocialLogin={vi.fn()} error="Falhou" pending />, { wrapper: MemoryRouter })
+  expect(screen.getByRole('alert')).toHaveTextContent('Falhou')
+  await userEvent.type(screen.getByLabelText('Email ou usuário'), 'ana')
+  await userEvent.type(screen.getByLabelText('Senha'), 'segredo123')
+  await userEvent.click(screen.getByRole('button', { name: 'Login' }))
+  expect(onSubmit).not.toHaveBeenCalled()
+})

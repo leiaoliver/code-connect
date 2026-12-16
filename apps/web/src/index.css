@@ -12,5 +12,7 @@
   --color-muted-light: #bcbcbc; /* Cinza claro */
   --color-offwhite: #e1e1e1; /* Offwhite */
 
+  --shadow-editor: 0 16px 24px 0 #0000003d; /* editor-shadow */
+
   --font-sans: 'Prompt', ui-sans-serif, system-ui, sans-serif;
 }
