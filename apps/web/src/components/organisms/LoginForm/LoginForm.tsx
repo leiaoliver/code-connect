@@ -1,4 +1,5 @@
 import { useState, type SubmitEvent } from 'react'
+import { Alert } from '../../atoms/Alert'
 import { Button } from '../../atoms/Button'
 import { Icon } from '../../atoms/Icon'
 import { AuthFooterLink } from '../../molecules/AuthFooterLink'
@@ -12,15 +13,20 @@ export type LoginValues = { identifier: string; password: string; remember: bool
 type LoginFormProps = {
   onSubmit: (values: LoginValues) => void
   onSocialLogin: (provider: SocialProvider) => void
+  /** Why the last submit failed. */
+  error?: string
+  /** A submit is in progress: further ones are ignored. */
+  pending?: boolean
 }
 
-export function LoginForm({ onSubmit, onSocialLogin }: LoginFormProps) {
+export function LoginForm({ onSubmit, onSocialLogin, error, pending = false }: LoginFormProps) {
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false)
 
   function handleSubmit(event: SubmitEvent) {
     event.preventDefault()
+    if (pending) return
     onSubmit({ identifier, password, remember })
   }
 
@@ -52,8 +58,9 @@ export function LoginForm({ onSubmit, onSocialLogin }: LoginFormProps) {
             />
             <RememberForgotRow remember={remember} onRememberChange={setRemember} forgotHref="#" />
           </div>
+          {error && <Alert>{error}</Alert>}
           <div className="mt-4">
-            <Button type="submit" icon={<Icon name="arrow-right" className="size-4.5" />}>
+            <Button type="submit" aria-disabled={pending} icon={<Icon name="arrow-right" className="size-4.5" />}>
               Login
             </Button>
           </div>

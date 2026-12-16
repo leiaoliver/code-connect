@@ -1,6 +1,10 @@
+import { Public } from '@nestjs/authentication';
 import { Controller, Get } from '@nestjs/common';
+import { ApiSecurity } from '@nestjs/swagger';
 import { AppService } from './app.service.js';
 
+@Public()
+@ApiSecurity({})
 @Controller()
 export class AppController {
   constructor(private readonly appService: AppService) {}
