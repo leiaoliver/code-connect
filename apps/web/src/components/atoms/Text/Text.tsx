@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-const sizes = { sm: 'text-[15px]', lg: 'text-[22px]' }
+const sizes = { sm: 'text-base', md: 'text-lg/normal', lg: 'text-xl/normal' }
 
 type TextProps = { size?: keyof typeof sizes; children: ReactNode }
 

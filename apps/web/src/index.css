@@ -1,11 +1,16 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-bg: #01080e;
-  --color-surface: #171d1f;
-  --color-primary: #81fe88;
-  --color-on-primary: #132e35;
-  --color-muted: #888888;
-  --color-offwhite: #e1e1e1;
+  /* Project palette. Comments give the color names used in the Figma style guide. */
+  --color-primary: #81fe88; /* Verde destaque */
+  --color-primary-light: #bfffc3; /* Verde pastel */
+  --color-on-primary: #132e35; /* Verde petróleo */
+  --color-bg: #00090e; /* Grafite */
+  --color-surface: #171d1f; /* Cinza escuro */
+  --color-muted-dark: #3e3e3f; /* Cinza */
+  --color-muted: #888888; /* Cinza médio */
+  --color-muted-light: #bcbcbc; /* Cinza claro */
+  --color-offwhite: #e1e1e1; /* Offwhite */
+
   --font-sans: 'Prompt', ui-sans-serif, system-ui, sans-serif;
 }

@@ -26,46 +26,49 @@ export function LoginForm({ onSubmit, onSocialLogin }: LoginFormProps) {
 
   return (
     <div className="flex flex-col gap-8">
-      <AuthHeader title="Login" subtitle="Boas-vindas! Faça seu login." />
+      <div className="flex flex-col gap-10 lg:px-3.5">
+        <AuthHeader title="Login" subtitle="Boas-vindas! Faça seu login." />
 
-      <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-4">
-        <FormField
-          label="Email ou usuário"
-          name="identifier"
-          autoComplete="username"
-          placeholder="usuario123"
-          required
-          value={identifier}
-          onChange={(e) => setIdentifier(e.target.value)}
-        />
-        <div className="flex flex-col gap-2">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <FormField
-            label="Senha"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            placeholder="******"
+            label="Email ou usuário"
+            name="identifier"
+            autoComplete="username"
+            placeholder="usuario123"
             required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
           />
-          <RememberForgotRow remember={remember} onRememberChange={setRemember} forgotHref="#" />
-        </div>
-        <div className="mt-4">
-          <Button type="submit" icon={<Icon name="arrow-right" />}>
-            Login
-          </Button>
-        </div>
-      </form>
+          <div className="flex flex-col gap-2">
+            <FormField
+              label="Senha"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="******"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <RememberForgotRow remember={remember} onRememberChange={setRemember} forgotHref="#" />
+          </div>
+          <div className="mt-4">
+            <Button type="submit" icon={<Icon name="arrow-right" className="size-4.5" />}>
+              Login
+            </Button>
+          </div>
+        </form>
+      </div>
 
-      <SocialLogins onSelect={onSocialLogin} />
-
-      <AuthFooterLink
-        question="Ainda não tem conta?"
-        linkLabel="Crie seu cadastro!"
-        href="#"
-        icon={<Icon name="clipboard" />}
-      />
+      <div className="flex flex-col gap-6">
+        <SocialLogins onSelect={onSocialLogin} />
+        <AuthFooterLink
+          question="Ainda não tem conta?"
+          linkLabel="Crie seu cadastro!"
+          href="/cadastro"
+          icon={<Icon name="clipboard" className="size-6" />}
+        />
+      </div>
     </div>
   )
 }

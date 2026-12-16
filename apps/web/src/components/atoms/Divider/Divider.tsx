@@ -1,6 +1,6 @@
 export function Divider({ label }: { label: string }) {
   return (
-    <div className="flex w-full items-center gap-4 text-[15px] text-offwhite before:h-0.5 before:flex-1 before:bg-muted after:h-0.5 after:flex-1 after:bg-muted">
+    <div className="flex w-full items-center gap-4 text-base text-offwhite before:h-px before:flex-1 before:bg-offwhite after:h-px after:flex-1 after:bg-offwhite">
       <span className="whitespace-nowrap">{label}</span>
     </div>
   )

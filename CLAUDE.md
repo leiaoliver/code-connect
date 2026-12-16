@@ -58,11 +58,32 @@ pnpm api test -t "should return"              # by test name
 
 A component may import only from its own level or a lower one; atoms never import molecules. Each component gets its own folder (`atoms/Button/Button.tsx`, `Button.test.tsx`, `index.ts`).
 
-**Tailwind CSS** handles all styling with utility classes in the JSX. Do not add new `.css` files, CSS modules or inline `style` objects; put shared design tokens in the Tailwind theme. The Vite template's `App.css` and `index.css` are scaffold leftovers to migrate.
+**Tailwind CSS** handles all styling with utility classes in the JSX. Do not add new `.css` files, CSS modules or inline `style` objects; put shared design tokens in the Tailwind theme.
+
+**Colors come from the project palette**, defined in `@theme` in `apps/web/src/index.css`. Never put a color value in a class (`bg-[#171d1f]`) or use Tailwind's default palette (`text-gray-500`); `white` is the one exception, since the style guide includes it.
+
+| Token | Figma name | Used for |
+|---|---|---|
+| `primary` | Verde destaque | buttons, links, focus outline |
+| `primary-light` | Verde pastel | not used yet |
+| `on-primary` | Verde petróleo | text on `primary` |
+| `bg` | Grafite | page background |
+| `surface` | Cinza escuro | cards, text inside fields |
+| `muted-dark` | Cinza | not used yet |
+| `muted` | Cinza médio | field background, secondary text |
+| `muted-light` | Cinza claro | not used yet |
+| `offwhite` | Offwhite | main text |
+
+If a design needs a color that is not in the table, add it to `@theme` with its Figma name in a comment, and to this table. When the style guide's label and the color applied in Figma differ, use the applied one (Grafite is `#00090e`, not `#01080e`).
+
+**Sizes come from Tailwind's scale.** Never use arbitrary values (`text-[15px]`, `w-[407px]`); round the Figma value to the nearest token, even if the result is a pixel or two off.
+
+- **Font sizes** used so far, from the Figma value: 15px → `text-base`, 18px → `text-lg`, 22px → `text-xl`, 26px → `text-2xl`, 31px → `text-3xl`. Figma uses a 1.5 line height, so add `/normal` from `text-lg` up (`text-lg/normal`). Form fields never go below `text-base`, because iOS Safari zooms in on smaller ones.
+- **Widths, spacing and positions:** divide the pixels by 4 (`w-102` = 408px for 407px). Quarter steps such as `pl-19.5` also work.
 
 **Every component has a test** next to it (`Component.test.tsx`). At minimum the test covers the component's essential use: it renders with its main props, and its main interaction works (click, typing, callback fired). Use Vitest and React Testing Library, and query the way a user would (`getByRole`, `getByLabelText`) rather than by class names or test IDs. Do not consider a component done until its test passes.
 
-Tailwind tokens live in `apps/web/src/index.css` (`@theme`). Run the web tests with `pnpm web test`.
+Run the web tests with `pnpm web test`.
 
 ## Backend (`apps/api`): REST
 
